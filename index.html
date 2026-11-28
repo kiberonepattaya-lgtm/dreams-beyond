@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Dreams Beyond — an inspirational space to dream big, believe in yourself and pursue your goals.">
+  <meta name="theme-color" content="#1a1040">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Dreams Beyond | Dream Big. Believe. Begin.">
+  <meta property="og:description" content="An inspirational space to dream big, believe in yourself and pursue your goals.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>%E2%9C%A8</text></svg>">
+  <title>Dreams Beyond | Dream Big. Believe. Begin.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true"></canvas>
+
+  <header>
+    <a class="logo" href="#home">&#10024; Dreams <span class="gradient-text">Beyond</span></a>
+    <button class="menu-btn" aria-label="Toggle menu" aria-expanded="false">&#9776;</button>
+    <nav>
+      <a href="#home" class="active">Home</a>
+      <a href="#about">About</a>
+      <a href="#inspiration">Inspiration</a>
+      <a href="#companions">Companions</a>
+      <a href="#game">Game</a>
+      <a href="#share">Share Your Dream</a>
+    </nav>
+    <div class="opts acct">
+      <button class="opt-btn admin-entry" id="admin-login-btn" type="button">&#128737; Admin</button>
+      <button class="opt-btn" id="acct-btn" type="button">Log in</button>
+      <div class="opt-panel acct-menu" id="acct-menu" hidden>
+        <p class="opt-title" id="acct-name"></p>
+        <div class="opt-group">
+          <button type="button" id="acct-admin" class="acct-admin-btn" hidden>&#128737; Admin console</button>
+          <button type="button" id="acct-logout">Log out</button>
+          <button type="button" id="acct-delete">Delete account</button>
+        </div>
+      </div>
+    </div>
+    <div class="opts">
+      <button class="opt-btn" id="opt-btn" type="button" aria-expanded="false" aria-controls="opt-panel">&#9881; Options</button>
+      <div class="opt-panel" id="opt-panel" hidden>
+        <p class="opt-title">Theme</p>
+        <div class="opt-group">
+          <button type="button" data-theme="twilight">Twilight</button>
+          <button type="button" data-theme="forest">Forest</button>
+          <button type="button" data-theme="ocean">Ocean</button>
+          <button type="button" data-theme="dawn">Dawn</button>
+        </div>
+        <p class="opt-title">Text size</p>
+        <div class="opt-group">
+          <button type="button" data-size="0">Normal</button>
+          <button type="button" data-size="1">Large</button>
+          <button type="button" data-size="2">Larger</button>
+        </div>
+        <label class="opt-row"><input type="checkbox" id="opt-stars"> Twinkling stars</label>
+        <label class="opt-row"><input type="checkbox" id="opt-calm"> Calm mode (no motion)</label>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HOME -->
+    <section class="hero" id="home">
+      <p class="eyebrow">Every great achievement begins with a dream</p>
+      <h1 class="gradient-text">Dreams Beyond</h1>
+      <p class="lead">Step out of your comfort zone, believe in yourself, and create the future you have always imagined.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#inspiration">Find Inspiration</a>
+        <a class="btn btn-ghost" href="#share">Share Your Dream</a>
+      </div>
+    </section>
+
+    <section class="reveal">
+      <div class="quote-box">
+        <blockquote id="quote-text">&#8220;Dream big and dare to fail.&#8221;</blockquote>
+        <cite id="quote-by">&mdash; Norman Vaughan</cite>
+        <button class="btn btn-ghost" id="new-quote">New Quote &#10024;</button>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title reveal">Your journey <span class="gradient-text">begins here</span></h2>
+      <p class="section-sub reveal">Three simple ideas to carry with you on the way to your dreams.</p>
+      <div class="grid">
+        <article class="card reveal">
+          <div class="icon">&#127775;</div>
+          <h3>Dream Big</h3>
+          <p>Let your imagination run wild. No dream is too large, too strange or too far away to deserve your attention.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon">&#128171;</div>
+          <h3>Believe in Yourself</h3>
+          <p>The voice that says &ldquo;you can&rdquo; is stronger than you think. Trust it, feed it, and let it lead.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon">&#128640;</div>
+          <h3>Take the First Step</h3>
+          <p>You don&rsquo;t need to see the whole path. Start small, start today, and the road will appear.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="about">
+      <h2 class="section-title reveal">About <span class="gradient-text">Dreams Beyond</span></h2>
+      <p class="section-sub reveal">A peaceful corner of the cosmos where creativity and motivation meet.</p>
+      <div class="prose reveal">
+        <h2>Why we exist</h2>
+        <p>Dreams Beyond is an inspirational space built to encourage people to dream big, believe in themselves, and pursue their goals. We share positive messages, inspiring ideas and gentle encouragement &mdash; a reminder that every great achievement begins with a dream.</p>
+        <h2>What we believe</h2>
+        <p>We believe you are capable of more than you imagine. Comfort zones are cozy, but the things worth having live just outside them. Challenges aren&rsquo;t signs to stop &mdash; they&rsquo;re proof you&rsquo;re moving toward something that matters.</p>
+        <h2>Our vision</h2>
+        <p>A world where more people dare to say their dreams out loud, take the first step, and keep going when it gets hard &mdash; creating the future they have always imagined.</p>
+      </div>
+      <div class="grid" style="margin-top:3rem">
+        <article class="card reveal"><div class="icon">&#127776;</div><h3>Courage</h3><p>Stepping out of the comfort zone, one small brave act at a time.</p></article>
+        <article class="card reveal"><div class="icon">&#127912;</div><h3>Creativity</h3><p>Imagination is where every future is first built.</p></article>
+        <article class="card reveal"><div class="icon">&#128150;</div><h3>Kindness</h3><p>Encouragement costs nothing and can change everything.</p></article>
+        <article class="card reveal"><div class="icon">&#127807;</div><h3>Growth</h3><p>Every setback is a lesson, and every lesson is a step forward.</p></article>
+      </div>
+    </section>
+
+    <!-- INSPIRATION -->
+    <section id="inspiration">
+      <h2 class="section-title reveal">Ideas to <span class="gradient-text">spark your dream</span></h2>
+      <p class="section-sub reveal">Small, positive ways to move closer to the life you imagine.</p>
+      <div class="grid">
+        <article class="card reveal"><div class="icon">&#128221;</div><h3>Write It Down</h3><p>A dream on paper becomes a goal. Spend five minutes describing your ideal future.</p></article>
+        <article class="card reveal"><div class="icon">&#129517;</div><h3>Pick One Direction</h3><p>Choose a single dream to focus on this month. Depth beats scattered effort.</p></article>
+        <article class="card reveal"><div class="icon">&#128099;</div><h3>Take a Tiny Step</h3><p>What can you do in ten minutes today? Do that. Momentum loves small beginnings.</p></article>
+        <article class="card reveal"><div class="icon">&#129309;</div><h3>Find Your People</h3><p>Surround yourself with those who cheer for your growth &mdash; and cheer for theirs.</p></article>
+        <article class="card reveal"><div class="icon">&#128170;</div><h3>Welcome Challenges</h3><p>Obstacles are practice for the person you are becoming. Stay curious, not discouraged.</p></article>
+        <article class="card reveal"><div class="icon">&#127881;</div><h3>Celebrate Progress</h3><p>Every step counts. Notice how far you&rsquo;ve already come.</p></article>
+      </div>
+
+      <h2 class="section-title reveal" style="margin-top:4.5rem">From dream to <span class="gradient-text">reality</span></h2>
+      <p class="section-sub reveal">A simple path you can start on today.</p>
+      <div class="steps">
+        <div class="step reveal"><div><h3>Imagine it</h3><p>Close your eyes and see your dream clearly. What does it look and feel like?</p></div></div>
+        <div class="step reveal"><div><h3>Believe it</h3><p>Replace &ldquo;what if I fail?&rdquo; with &ldquo;what if I succeed?&rdquo;</p></div></div>
+        <div class="step reveal"><div><h3>Plan it</h3><p>Break the dream into small, doable steps.</p></div></div>
+        <div class="step reveal"><div><h3>Begin it</h3><p>Take the first step, even if it&rsquo;s imperfect. Especially if it&rsquo;s imperfect.</p></div></div>
+        <div class="step reveal"><div><h3>Keep going</h3><p>Rest when you must, but never give up on the stars you chose.</p></div></div>
+      </div>
+    </section>
+
+    <!-- COMPANIONS -->
+    <section id="companions">
+      <h2 class="section-title reveal">Emotional support <span class="gradient-text">companions</span></h2>
+      <p class="section-sub reveal">A gentle friend can make big dreams feel less lonely. Choose a companion to reserve.</p>
+      <div class="shop-controls reveal">
+        <div class="chips" id="shop-filters" role="group" aria-label="Filter companions">
+          <button type="button" class="on" data-filter="all">All</button>
+          <button type="button" data-filter="furry">Furry friends</button>
+          <button type="button" data-filter="feathered">Feathered</button>
+          <button type="button" data-filter="water">Water friends</button>
+        </div>
+        <label class="sort">Sort
+          <select id="shop-sort">
+            <option value="featured">Featured</option>
+            <option value="low">Price: low to high</option>
+            <option value="high">Price: high to low</option>
+          </select>
+        </label>
+      </div>
+      <div class="shop" id="shop"></div>
+
+      <aside class="cart reveal" id="cart" aria-live="polite">
+        <h3>Your reservations <span class="cart-count" id="cart-count">0</span></h3>
+        <ul id="cart-items"></ul>
+        <p class="cart-total">Total: <strong id="cart-total">$0</strong></p>
+        <button class="btn btn-primary" id="checkout" type="button">Reserve My Companions</button>
+        <button class="btn btn-ghost" id="clear-cart" type="button">Clear</button>
+        <p class="form-msg" id="cart-msg" role="status"></p>
+      </aside>
+
+      <p class="fine-print reveal">This is a demo shop &mdash; no payment is taken and nothing is shipped. Emotional support animals are not the same as trained service animals; please check local housing and travel rules, and only bring home a pet you can care for long-term.</p>
+    </section>
+
+    <!-- GAME -->
+    <section id="game">
+      <h2 class="section-title reveal">Zombie <span class="gradient-text">Night</span></h2>
+      <p class="section-sub reveal">Pick a game mode: survive the zombies, race the clock, or challenge a friend.</p>
+
+      <div class="game-menu" id="game-menu">
+        <button class="mode" type="button" data-mode="solo">
+          <span class="mode-ico">&#129503;</span><h3>Solo</h3>
+          <p>Survive the zombie night alone. Collect and upgrade guns, drive cars, last as many waves as you can.</p>
+        </button>
+        <button class="mode" type="button" data-mode="race">
+          <span class="mode-ico">&#127950;&#65039;</span><h3>Car Racing</h3>
+          <p>Three laps around the circuit against three AI drivers. Beat them to the line.</p>
+        </button>
+        <button class="mode" type="button" data-mode="highway">
+          <span class="mode-ico">&#128739;&#65039;</span><h3>Highway</h3>
+          <p>A short winding track that leads onto an endless highway. See how far and how fast you can go.</p>
+        </button>
+        <button class="mode" type="button" data-mode="world">
+          <span class="mode-ico">&#127750;</span><h3>Open World</h3>
+          <p>Roam a whole city on foot. Steal cars, hijack planes from the airport and go anywhere.</p>
+        </button>
+        <button class="mode" type="button" data-mode="two">
+          <span class="mode-ico">&#128101;</span><h3>2 Player</h3>
+          <p>Local split-screen race on one keyboard. Player 1: WASD. Player 2: arrow keys.</p>
+        </button>
+      </div>
+
+      <div id="mode-solo" hidden>
+      <div class="game-wrap" id="game-wrap">
+        <div class="crosshair" aria-hidden="true"></div>
+        <div class="game-hurt" id="game-hurt" aria-hidden="true"></div>
+        <div class="game-hud" aria-live="off">
+          <span>Score <strong id="hud-score">0</strong></span>
+          <span>Health <strong id="hud-health">100</strong></span>
+          <span>Wave <strong id="hud-wave">1</strong></span>
+        </div>
+        <canvas class="game-map" id="game-map" width="150" height="150" aria-label="Minimap"></canvas>
+        <div class="game-hint" id="game-hint" aria-live="polite"></div>
+        <div class="game-toast" id="game-toast" aria-live="polite"></div>
+        <div class="game-bottom">
+          <div class="hud-slots" id="hud-slots"></div>
+          <div class="hud-weapon" id="hud-weapon"></div>
+        </div>
+        <div class="game-overlay" id="game-overlay">
+          <h3 id="game-ov-title">Zombie Night</h3>
+          <p id="game-ov-text">Desktop only (needs mouse &amp; keyboard).<br>
+            <b>WASD</b> move &middot; <b>Shift</b> sprint &middot; <b>Mouse</b> aim &middot; <b>Click</b> shoot (hold for SMG) &middot; <b>1-4 / wheel</b> switch gun &middot; <b>E</b> enter/exit a car (then <b>W/S</b> gas, <b>A/D</b> steer, <b>Space</b> brake &mdash; run zombies over!) &middot; <b>F</b> board the little plane (<b>W/S</b> speed, <b>A/D</b> turn, <b>E</b> up, <b>Q</b> down, <b>F</b> land &amp; exit) &middot; <b>Esc</b> pause<br>
+            Walk over glowing pickups to collect guns &mdash; grab the same gun again to upgrade it (up to Lv 3). Headshots do 4&times; damage!</p>
+          <button class="btn btn-primary" id="game-start" type="button">Start Game</button>
+          <button class="btn btn-ghost" id="solo-back" type="button">&larr; Main menu</button>
+        </div>
+      </div>
+      </div>
+
+      <div id="mode-world" hidden>
+        <div class="game-wrap" id="world-wrap">
+          <div class="game-hud" aria-live="off">
+            <span>Now <strong id="world-mode">On foot</strong></span>
+            <span><strong id="world-speed">0</strong> km/h</span>
+            <span>Stolen <strong id="world-stolen">0</strong></span>
+          </div>
+          <canvas class="game-map" id="world-map" width="150" height="150" aria-label="City map"></canvas>
+          <div class="game-hint" id="world-hint" aria-live="polite"></div>
+          <div class="game-toast" id="world-toast" aria-live="polite"></div>
+          <div class="game-overlay" id="world-overlay">
+            <h3 id="world-ov-title">Open World</h3>
+            <p id="world-ov-text"></p>
+            <button class="btn btn-primary" id="world-start" type="button">Start</button>
+            <button class="btn btn-ghost" id="world-back" type="button">&larr; Main menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mode-race" hidden>
+        <div class="game-wrap race-wrap" id="race-wrap">
+          <div class="race-hud" id="race-hud-1"></div>
+          <div class="race-hud right" id="race-hud-2" hidden></div>
+          <div class="race-divider" id="race-divider" hidden></div>
+          <canvas class="game-map" id="race-map" width="140" height="140" aria-label="Track map"></canvas>
+          <div class="race-count" id="race-count" aria-live="assertive"></div>
+          <div class="game-overlay" id="race-overlay">
+            <h3 id="race-ov-title">Car Racing</h3>
+            <p id="race-ov-text"></p>
+            <div class="opt-group diff" id="race-maps" role="group" aria-label="Map">
+              <button type="button" data-map="0">Sunset Circuit</button>
+              <button type="button" data-map="1">Oval Speedway</button>
+              <button type="button" data-map="2">Mountain Twist</button>
+              <button type="button" data-map="3">Grand Prix</button>
+            </div>
+            <div class="opt-group diff" id="race-diff" role="group" aria-label="Bot difficulty">
+              <button type="button" data-diff="easy">Easy</button>
+              <button type="button" data-diff="medium">Medium</button>
+              <button type="button" data-diff="hard">Hard</button>
+              <button type="button" data-diff="insane">Insane</button>
+            </div>
+            <div class="code-row">
+              <input type="text" id="race-code" placeholder="Secret word" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Secret word">
+              <span class="code-msg" id="race-code-msg" role="status"></span>
+            </div>
+            <button class="btn btn-ghost" id="race-garage-btn" type="button">Garage</button>
+            <div class="garage" id="race-garage" hidden></div>
+            <button class="btn btn-primary" id="race-start" type="button">Start Race</button>
+            <button class="btn btn-ghost" id="race-back" type="button">&larr; Main menu</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHARE -->
+    <section id="share">
+      <h2 class="section-title reveal">Share your <span class="gradient-text">dream</span></h2>
+      <p class="section-sub reveal">Say it out loud. Every dream shared becomes a star for someone else.</p>
+
+      <form id="dream-form" class="reveal">
+        <label for="name">Your name (optional)</label>
+        <input type="text" id="name" name="name" maxlength="40" placeholder="A fellow dreamer">
+
+        <label for="dream">Your dream</label>
+        <textarea id="dream" name="dream" maxlength="300" required placeholder="One day, I will..."></textarea>
+
+        <button class="btn btn-primary" type="submit" style="width:100%">Add My Star &#10024;</button>
+        <p class="form-msg" id="form-msg" role="status"></p>
+      </form>
+
+      <h2 class="section-title reveal">The Wall of <span class="gradient-text">Stars</span></h2>
+      <p class="section-sub reveal">Dreams saved on this device. (They stay in your browser and aren&rsquo;t sent anywhere.)</p>
+      <div class="wall" id="wall"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="tag">Dream. Believe. Begin.</p>
+    <p>&copy; 2026 Dreams Beyond. Made with wonder.</p>
+  </footer>
+
+  <div class="modal" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" hidden>
+    <div class="modal-card">
+      <button class="modal-close" id="auth-close" type="button" aria-label="Close">&times;</button>
+      <h3 id="auth-title">Log in</h3>
+      <div class="auth-tabs">
+        <button type="button" data-tab="login" class="on">Log in</button>
+        <button type="button" data-tab="signup">Create account</button>
+        <button type="button" id="auth-admin-tab" class="admin-tab">&#128737; Admin</button>
+      </div>
+      <form id="auth-form" novalidate>
+        <label for="auth-user">Username</label>
+        <input type="text" id="auth-user" maxlength="20" autocomplete="username" autocapitalize="off" spellcheck="false">
+        <label for="auth-pass">Password</label>
+        <input type="password" id="auth-pass" autocomplete="current-password">
+        <div id="auth-confirm-row" hidden>
+          <label for="auth-pass2">Confirm password</label>
+          <input type="password" id="auth-pass2" autocomplete="new-password">
+        </div>
+        <label class="opt-row"><input type="checkbox" id="auth-show"> Show password</label>
+        <p class="form-msg" id="auth-msg" role="alert"></p>
+        <button class="btn btn-primary" type="submit" id="auth-submit" style="width:100%">Log in</button>
+      </form>
+      <p class="auth-note">Accounts live only in this browser. They keep your garage, money and records separate, but they are not real security.</p>
+    </div>
+  </div>
+
+  <div class="modal admin-modal" id="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-title" hidden>
+    <div class="admin-card">
+      <div class="admin-scan" aria-hidden="true"></div>
+      <button class="modal-close" id="admin-close" type="button" aria-label="Close">&times;</button>
+      <h3 id="admin-title" class="glitch" data-text="ADMIN CONSOLE">ADMIN CONSOLE</h3>
+      <p class="admin-sub">&gt; root access granted<span class="cursor"></span></p>
+      <div class="admin-tabs" id="admin-tabs">
+        <button type="button" data-pane="accounts" class="on">Accounts</button>
+        <button type="button" data-pane="sales">Sales</button>
+      </div>
+      <div id="admin-pane-sales" hidden>
+        <div class="admin-stats" id="sales-stats"></div>
+        <h4 class="admin-h">Best sellers</h4>
+        <div class="admin-bars" id="sales-bars"></div>
+        <h4 class="admin-h">Recent orders</h4>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead><tr><th>When</th><th>Customer</th><th>Items</th><th>Total</th></tr></thead>
+            <tbody id="sales-rows"></tbody>
+          </table>
+        </div>
+        <div class="admin-tools">
+          <button type="button" data-sales="export">Export CSV</button>
+          <button type="button" data-sales="clear" class="danger">Clear sales history</button>
+        </div>
+        <p class="admin-note">Sales are the reservations made in this browser (demo shop, no payment taken).</p>
+      </div>
+      <div id="admin-pane-accounts">
+      <div class="admin-stats" id="admin-stats"></div>
+      <div class="admin-tools">
+        <button type="button" data-act="self-money">+ $1,000,000 for me</button>
+        <button type="button" data-act="self-unlock">Unlock Hyperion + Jet for me</button>
+        <button type="button" data-act="wipe" class="danger">Wipe ALL site data</button>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>User</th><th>Created</th><th>Money</th><th>Unlocks</th><th>Actions</th></tr></thead>
+          <tbody id="admin-rows"></tbody>
+        </table>
+      </div>
+      <pre class="admin-log" id="admin-log" aria-live="polite"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <script src="js/account.js" defer></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/game.js" defer></script>
+  <script src="js/race.js" defer></script>
+  <script src="js/world.js" defer></script>
+  <script src="js/menu.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</body>
+</html>

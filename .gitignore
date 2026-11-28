@@ -1,0 +1,7 @@
+# Local backups (not needed on GitHub)
+Backups/
+*.zip
+
+# Windows junk
+Thumbs.db
+desktop.ini
