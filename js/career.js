@@ -941,6 +941,30 @@
   });
   showBtn.addEventListener("click", () => { if (init()) { audioInit(); openShowroom(); } });
   backBtn.addEventListener("click", () => { if (window.GameMenu) window.GameMenu.show(); });
+
+  // ---------- Codes ----------
+  const CODES = { YENOM: 1000000 };
+  const codeToggle = $("cr-code-toggle"), codeForm = $("cr-code"), codeInput = $("cr-code-input"), codeMsg = $("cr-code-msg");
+  codeToggle.addEventListener("click", () => {
+    codeForm.hidden = !codeForm.hidden;
+    codeMsg.textContent = ""; codeMsg.className = "cr-code-msg";
+    if (!codeForm.hidden) codeInput.focus();
+  });
+  codeInput.addEventListener("keydown", (e) => e.stopPropagation()); // typing must not drive the car or trigger other game keys
+  codeForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const code = codeInput.value.trim().toUpperCase(), pay = CODES[code];
+    if (pay) {
+      save.money += pay; persist();
+      moneyEl.textContent = money(save.money);
+      codeMsg.textContent = `Code accepted! +${money(pay)} · Bank ${money(save.money)}`;
+      codeMsg.className = "cr-code-msg ok";
+      codeInput.value = "";
+    } else {
+      codeMsg.textContent = code ? "That code doesn't work." : "Type a code first.";
+      codeMsg.className = "cr-code-msg bad";
+    }
+  });
   speedo.hidden = true;
 
   window.Career = { open: intro, close: intro };

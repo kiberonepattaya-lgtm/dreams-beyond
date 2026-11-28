@@ -278,6 +278,12 @@
             <button class="btn btn-primary" id="cr-start" type="button">Start</button>
             <button class="btn btn-ghost" id="cr-showroom-btn" type="button">Dealership</button>
             <button class="btn btn-ghost" id="cr-back" type="button">&larr; Main menu</button>
+            <button class="cr-code-toggle" id="cr-code-toggle" type="button">&#128273; Enter a code</button>
+            <form class="cr-code" id="cr-code" hidden autocomplete="off">
+              <input id="cr-code-input" type="text" maxlength="20" placeholder="Type a code" aria-label="Cheat code" spellcheck="false">
+              <button class="btn btn-primary" type="submit">Redeem</button>
+              <span class="cr-code-msg" id="cr-code-msg" aria-live="polite"></span>
+            </form>
           </div>
         </div>
       </div>
