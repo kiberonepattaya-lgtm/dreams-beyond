@@ -6,7 +6,7 @@
   const norm = (n) => n.trim().toLowerCase();
   const accounts = () => { try { return JSON.parse(get("accounts") || "{}"); } catch { return {}; } };
   const saveAccounts = (a) => set("accounts", JSON.stringify(a));
-  const DATA_KEYS = ["raceGarage", "hwBest"]; // per-account game data
+  const DATA_KEYS = ["raceGarage", "hwBest", "careerSave"]; // per-account game data
 
   let current = get("session");
   if (current && !accounts()[norm(current)]) { current = null; del("session"); }

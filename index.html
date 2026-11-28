@@ -185,7 +185,7 @@
     <!-- GAME -->
     <section id="game">
       <h2 class="section-title reveal">Zombie <span class="gradient-text">Night</span></h2>
-      <p class="section-sub reveal">Pick a game mode: survive the zombies, race the clock, or challenge a friend.</p>
+      <p class="section-sub reveal">Pick a game mode: survive the zombies, race the clock, build a car career, or challenge a friend.</p>
 
       <div class="game-menu" id="game-menu">
         <button class="mode" type="button" data-mode="solo">
@@ -203,6 +203,10 @@
         <button class="mode" type="button" data-mode="world">
           <span class="mode-ico">&#127750;</span><h3>Open World</h3>
           <p>Roam a whole city on foot. Steal cars, hijack planes from the airport and go anywhere.</p>
+        </button>
+        <button class="mode" type="button" data-mode="career">
+          <span class="mode-ico">&#128188;</span><h3>Car Career</h3>
+          <p>Work taxi, delivery and VIP jobs around a realistic city. Earn money and buy better cars at the dealership.</p>
         </button>
         <button class="mode" type="button" data-mode="two">
           <span class="mode-ico">&#128101;</span><h3>2 Player</h3>
@@ -252,6 +256,28 @@
             <p id="world-ov-text"></p>
             <button class="btn btn-primary" id="world-start" type="button">Start</button>
             <button class="btn btn-ghost" id="world-back" type="button">&larr; Main menu</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="mode-career" hidden>
+        <div class="game-wrap" id="career-wrap">
+          <div class="game-hud" aria-live="off">
+            <span>Bank <strong id="cr-money">$0</strong></span>
+            <span id="cr-job"></span>
+          </div>
+          <canvas class="game-map" id="cr-map" width="150" height="150" aria-label="City map"></canvas>
+          <div class="game-hint" id="cr-hint" aria-live="polite"></div>
+          <div class="game-toast" id="cr-toast" aria-live="polite"></div>
+          <div class="cr-speedo" id="cr-speedo" aria-hidden="true"><b id="cr-kmh">0</b><small>km/h</small><span id="cr-gear">N</span></div>
+          <div class="cr-panel" id="cr-jobs" hidden></div>
+          <div class="cr-show" id="cr-show" hidden></div>
+          <div class="game-overlay" id="cr-overlay">
+            <h3 id="cr-ov-title">Car Career</h3>
+            <p id="cr-ov-text"></p>
+            <button class="btn btn-primary" id="cr-start" type="button">Start</button>
+            <button class="btn btn-ghost" id="cr-showroom-btn" type="button">Dealership</button>
+            <button class="btn btn-ghost" id="cr-back" type="button">&larr; Main menu</button>
           </div>
         </div>
       </div>
@@ -395,6 +421,8 @@
   <script src="js/game.js" defer></script>
   <script src="js/race.js" defer></script>
   <script src="js/world.js" defer></script>
+  <script src="js/career-cars.js" defer></script>
+  <script src="js/career.js" defer></script>
   <script src="js/menu.js" defer></script>
   <script src="js/admin.js" defer></script>
 </body>

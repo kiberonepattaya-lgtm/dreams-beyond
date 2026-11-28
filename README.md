@@ -1,7 +1,8 @@
 # ✨ Dreams Beyond
 
 An inspirational website: motivational quotes, ideas, a companion shop demo,
-the **Zombie Night** 3D game (solo, car racing, highway, open world, 2 players)
+the **Zombie Night** 3D game (solo, car racing, highway, open world, 2 players),
+**Car Career** (do taxi, delivery, race and VIP jobs in a 3D city, then buy 8 cars at the dealership)
 and a "Wall of Stars" where you can share your dream.
 
 ## Run it
