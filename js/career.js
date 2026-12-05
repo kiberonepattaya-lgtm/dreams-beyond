@@ -12,12 +12,13 @@
   const CLASSES = ["Economy", "Comfort", "Sport", "Luxury", "Exotic"];
 
   // ---------- Save ----------
-  let save = { money: 0, owned: { pebble: { paint: 3 } }, car: "pebble", jobs: 0, earned: 0 };
+  let save = { money: 0, owned: { pebble: { paint: 3 } }, car: "pebble", jobs: 0, earned: 0, planes: {}, plane: null };
   try {
     const s = JSON.parse(localStorage.getItem(K("careerSave")) || "null");
     if (s && s.owned) save = { ...save, ...s, money: +s.money || 0 };
   } catch {}
   if (!save.owned.pebble) save.owned.pebble = { paint: 3 };
+  if (!save.planes || typeof save.planes !== "object") save.planes = {};
   const persist = () => { try { localStorage.setItem(K("careerSave"), JSON.stringify(save)); } catch {} };
   const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
 
@@ -26,6 +27,10 @@
   const cells = []; // blocks between roads
   for (let i = 0; i < 2 * NR; i++) for (let k = 0; k < 2 * NR; k++) cells.push({ i, k, cx: (i - NR + 0.5) * G, cz: (k - NR + 0.5) * G });
   const DEALER = { cx: 40, cz: 40, x: 40, z: PARK }; // Dream Motors: block north of the spawn road
+  // Skyport airport: east of the city, through a gate in the city wall. Runway runs north-south.
+  const GAPH = RH; // half width of the gate in the east wall
+  const AP = { x1: 800, zHalf: 980, apron: [400, -75, 560, 75], hangar: { x: 480, z: 56 }, run: { x: 650, z0: -900, z1: 900, w: 44 }, spawn: { x: 650, z: 800 }, fly: 8000 };
+  const towers = []; // [x, z, w, d, height] — things a plane can hit
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[(Math.random() * a.length) | 0];
 
@@ -86,13 +91,13 @@
   function skyMaterial(sunDir) {
     return new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { sun: { value: sunDir } },
+      uniforms: { sun: { value: sunDir }, flying: { value: 0 } },
       vertexShader: "varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-      fragmentShader: `uniform vec3 sun; varying vec3 d;
+      fragmentShader: `uniform vec3 sun; uniform float flying; varying vec3 d;
         void main(){
           float h = d.y;
           vec3 zen = vec3(0.16,0.36,0.72), hor = vec3(0.78,0.86,0.95), grd = vec3(0.30,0.30,0.31);
-          vec3 c = h > 0.0 ? mix(hor, zen, pow(max(h, 0.0), 0.55)) : mix(hor * 0.8, grd, pow(clamp(-h * 6.0, 0.0, 1.0), 0.6));
+          vec3 c = h > 0.0 ? mix(hor, zen, pow(max(h, 0.0), 0.55)) : mix(hor * mix(0.8, 1.0, flying), mix(grd, hor, flying), pow(clamp(-h * 6.0, 0.0, 1.0), 0.6));
           float s = max(dot(d, sun), 0.0);
           c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 8.0 + pow(s, 12.0) * 0.35);
           c = clamp(c, 0.0, 16.0);
@@ -178,13 +183,14 @@
       zq.add(c - RH, a, c + RH, a + 4, 0.02, 1, 1, false); zq.add(c - RH, b - 4, c + RH, b, 0.02, 1, 1, false);
     }
     for (let x = -NR; x <= NR; x++) for (let z = -NR; z <= NR; z++) iq.add(x * G - RH, z * G - RH, x * G + RH, z * G + RH, 0.01, 1, 1, false);
+    rq.add(EDGE, -RH, 430, RH, 0.01, 1, (430 - EDGE) / 14, true); // road from the east gate to the airport apron
     const roadMat = std({ map: road, roughness: 0.85 });
     [[rq, roadMat], [iq, std({ map: plain, roughness: 0.85 })], [zq, std({ map: zebra, transparent: true, roughness: 0.8, depthWrite: false })]].forEach(([q, m]) => {
       const mesh = new THREE.Mesh(q.geo(), m); mesh.receiveShadow = true; scene.add(mesh);
     });
     // Concrete barrier around the city edge
     const barrierMat = std({ color: 0xb9b6ae, roughness: 0.9 });
-    [[0, -EDGE - 1.5, 2 * EDGE + 6, 1.2], [0, EDGE + 1.5, 2 * EDGE + 6, 1.2], [-EDGE - 1.5, 0, 1.2, 2 * EDGE + 6], [EDGE + 1.5, 0, 1.2, 2 * EDGE + 6]].forEach(([x, z, w, d]) => {
+    [[0, -EDGE - 1.5, 2 * EDGE + 6, 1.2], [0, EDGE + 1.5, 2 * EDGE + 6, 1.2], [-EDGE - 1.5, 0, 1.2, 2 * EDGE + 6], [EDGE + 1.5, -(EDGE + 3 + GAPH) / 2, 1.2, EDGE + 3 - GAPH], [EDGE + 1.5, (EDGE + 3 + GAPH) / 2, 1.2, EDGE + 3 - GAPH]].forEach(([x, z, w, d]) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, d), barrierMat); b.position.set(x, 0.45, z); b.castShadow = b.receiveShadow = true; scene.add(b);
     });
 
@@ -242,7 +248,9 @@
     trees.forEach(([x, z, s]) => plant(x, z, s));
     for (let t = 0; t < 500; t++) { // countryside around the city
       const a = rnd(0, 6.28), r = rnd(EDGE + 12, EDGE + 260);
-      plant(Math.cos(a) * r, Math.sin(a) * r, 1.6);
+      const tx = Math.cos(a) * r, tz = Math.sin(a) * r;
+      if (tx > EDGE - 30 && tx < AP.x1 + 80 && Math.abs(tz) < AP.zHalf + 80) continue; // keep the airport clear
+      plant(tx, tz, 1.6);
     }
     trunks.count = crowns.count = ti;
     crowns.castShadow = trunks.castShadow = true;
@@ -264,9 +272,12 @@
     const hillMat = std({ color: 0x55704a, roughness: 1, flatShading: true });
     for (let n = 0; n < 26; n++) {
       const a = (n / 26) * Math.PI * 2 + rnd(-0.1, 0.1), r = rnd(900, 1300), h = rnd(60, 190);
+      if (Math.cos(a) > 0.45) continue; // no hills in front of the runway
       const hill = new THREE.Mesh(new THREE.ConeGeometry(rnd(180, 320), h, 7), hillMat);
       hill.position.set(Math.cos(a) * r, h / 2 - 5, Math.sin(a) * r); scene.add(hill);
     }
+    buildAirport(std);
+    buildSkyExtras(std);
   }
 
   function building(x, z, w, h, d, mat, roofMat) {
@@ -280,7 +291,7 @@
     }
     const b = new THREE.Mesh(g, [mat, mat, roofMat, roofMat, mat, mat]);
     b.position.set(x, h / 2 + 0.16, z); b.castShadow = b.receiveShadow = true;
-    scene.add(b);
+    scene.add(b); towers.push([x, z, w, d, h + 0.2]);
     if (h > 20 && Math.random() < 0.7) { // rooftop plant room
       const r = new THREE.Mesh(new THREE.BoxGeometry(w * 0.35, 3, d * 0.3), roofMat);
       r.position.set(x + rnd(-w, w) * 0.2, h + 1.66, z + rnd(-d, d) * 0.2); r.castShadow = true; scene.add(r);
@@ -293,6 +304,7 @@
     const floor = new THREE.Mesh(new THREE.BoxGeometry(56, 0.3, 56), std({ color: 0xd9dadd, roughness: 0.25, metalness: 0.1 }));
     floor.position.set(cell.cx, 0.2, cell.cz); floor.receiveShadow = true; scene.add(floor);
     const hall = new THREE.Mesh(new THREE.BoxGeometry(44, 9, 24), glass); hall.position.set(cell.cx, 4.85, cell.cz + 8); scene.add(hall);
+    towers.push([cell.cx, cell.cz + 8, 48, 28, 11]);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(48, 0.8, 28), white); roof.position.set(cell.cx, 9.7, cell.cz + 8); roof.castShadow = true; scene.add(roof);
     [-22, 22].forEach((ox) => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), white); p.position.set(cell.cx + ox, 4.85, cell.cz - 4); scene.add(p); });
     const sign = tex(512, 96, (g, w, h) => {
@@ -309,6 +321,174 @@
       const m = window.CareerCars.build(car, pick(P).c, false);
       m.root.position.set(cell.cx + ox, 0.35, cell.cz + oz); m.root.rotation.y = r; scene.add(m.root);
     });
+  }
+
+  // ---------- Skyport airport (east of the city, through the gate) ----------
+  function buildAirport(std) {
+    const box = (w, h, d, mat, x, y, z, cast) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y + h / 2, z);
+      m.castShadow = cast !== false; m.receiveShadow = true; scene.add(m); return m;
+    };
+    const flat = (w, d, mat, x, z, y) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m;
+    };
+    const solid = (x, z, w, d, h) => { solids.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); towers.push([x, z, w, d, h]); };
+    const concrete = tex(256, 256, (g, w, h) => {
+      noise(g, w, h, "#a09e98", 22, 7000);
+      g.strokeStyle = "rgba(50,50,50,0.4)"; g.lineWidth = 2; g.strokeRect(0, 0, w, h);
+      g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+      g.fillStyle = "rgba(60,50,40,0.1)"; for (let i = 0; i < 14; i++) g.fillRect(Math.random() * w, Math.random() * h, 40, 3 + Math.random() * 6);
+    }, 8, 7.5);
+    const [ax0, az0, ax1, az1] = AP.apron;
+    flat(ax1 - ax0, az1 - az0, std({ map: concrete, roughness: 0.9 }), (ax0 + ax1) / 2, (az0 + az1) / 2, 0.03);
+
+    // Taxiway to the runway, with a yellow centre line
+    const taxi = tex(256, 64, (g, w, h) => {
+      noise(g, w, h, "#3b3d41", 26, 5000);
+      g.fillStyle = "#e3b23c"; g.fillRect(0, h / 2 - 1.5, w, 3);
+    }, 2.1, 1);
+    flat(AP.run.x - AP.run.w / 2 - ax1, 24, std({ map: taxi, roughness: 0.85 }), (ax1 + AP.run.x - AP.run.w / 2) / 2, 0, 0.04);
+
+    // Runway: edge lines, centre dashes, threshold bars, touchdown marks and numbers
+    const RL = AP.run.z1 - AP.run.z0;
+    const runTex = tex(256, 4096, (g, w, h) => {
+      noise(g, w, h, "#303236", 28, 160000);
+      g.save(); g.scale(2, 2); w /= 2; h /= 2; // draw in a 128 x 2048 grid
+      g.fillStyle = "rgba(0,0,0,0.12)"; for (let i = 0; i < 40; i++) g.fillRect(w * 0.3 + Math.random() * w * 0.12, Math.random() * h, 5, 20 + Math.random() * 60); // tyre rubber
+      g.fillStyle = "rgba(240,240,240,0.9)";
+      g.fillRect(4, 0, 3, h); g.fillRect(w - 7, 0, 3, h);
+      for (let y = 120; y < h - 120; y += 76) g.fillRect(w / 2 - 2, y, 4, 38);
+      const bars = (y0) => { for (let i = 0; i < 8; i++) g.fillRect(14 + i * 13, y0, 7, 40); };
+      bars(14); bars(h - 54);
+      [240, 400, 560].forEach((o) => { [o, h - o - 24].forEach((y) => { g.fillRect(w / 2 - 36, y, 14, 24); g.fillRect(w / 2 + 22, y, 14, 24); }); });
+      g.font = "bold 46px Outfit, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      const num = (txt, y, flip) => { g.save(); g.translate(w / 2, y); if (flip) g.rotate(Math.PI); g.scale(1, 0.385); g.fillText(txt, 0, 0); g.restore(); }; // runway pixels are 2.6x longer than wide, so squash the glyphs
+      num("36", h - 150, false); num("18", 150, true);
+      g.restore();
+    });
+    flat(AP.run.w, RL, std({ map: runTex, roughness: 0.82 }), AP.run.x, (AP.run.z0 + AP.run.z1) / 2, 0.05);
+
+    // Runway edge lights
+    const lampGeo = new THREE.SphereGeometry(0.3, 8, 6), n = Math.floor(RL / 30) + 1;
+    const lights = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xfff1c9 }), n * 2 + 8), m4 = new THREE.Matrix4();
+    let li = 0;
+    for (let i = 0; i < n; i++) for (const s of [-1, 1]) { m4.makeTranslation(AP.run.x + s * (AP.run.w / 2 + 0.6), 0.3, AP.run.z0 + i * 30); lights.setMatrixAt(li++, m4); }
+    lights.count = li; scene.add(lights);
+    const col = new THREE.Color();
+    [[AP.run.z1 - 1, 0x3dff74], [AP.run.z0 + 1, 0xff4a4a]].forEach(([z, c]) => {
+      const g = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: c }), 6);
+      for (let i = 0; i < 6; i++) { m4.makeTranslation(AP.run.x - 15 + i * 6, 0.3, z); g.setMatrixAt(i, m4); }
+      scene.add(g); void col;
+    });
+
+    // "HANGAR" painted in front of the hangar door
+    const hangarMark = tex(256, 96, (g, w, h) => {
+      g.clearRect(0, 0, w, h); g.fillStyle = "rgba(122,215,255,0.9)"; g.font = "bold 62px Outfit, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("HANGAR", w / 2, h / 2 + 3);
+    });
+    flat(26, 9.7, std({ map: hangarMark, transparent: true, roughness: 0.8, depthWrite: false }), AP.hangar.x, AP.hangar.z + 8, 0.06).rotation.z = Math.PI; // reads upright for drivers coming in from the north
+
+    // Terminal: glass front facing the apron, white concrete everywhere else
+    const glassTex = tex(512, 128, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#6fa6c9"); gr.addColorStop(0.55, "#2f5f84"); gr.addColorStop(1, "#1b3550");
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = "rgba(255,255,255,0.18)"; for (let i = 0; i < 6; i++) g.fillRect(i * 90 + 20, 0, 24, h);
+      g.fillStyle = "#e9edf1"; for (let x = 0; x <= w; x += 32) g.fillRect(x - 2, 0, 4, h); g.fillRect(0, h * 0.5 - 2, w, 4); g.fillRect(0, 0, w, 6);
+      g.fillStyle = "rgba(255,225,160,0.35)"; for (let i = 0; i < 12; i++) g.fillRect(Math.random() * w, h * 0.55 + Math.random() * 30, 14, 26); // people / lights inside
+    });
+    const wall = std({ color: 0xe6e7e8, roughness: 0.6 });
+    const tm = new THREE.Mesh(new THREE.BoxGeometry(72, 13, 22), [wall, wall, wall, wall, std({ map: glassTex, roughness: 0.12, metalness: 0.4 }), wall]);
+    tm.position.set(480, 6.5 + 0.03, -90); tm.castShadow = tm.receiveShadow = true; scene.add(tm);
+    box(78, 0.9, 30, std({ color: 0x3d4452, roughness: 0.5, metalness: 0.4 }), 480, 13, -92);
+    box(40, 4, 6, wall, 480, 13.9, -92);
+    solid(480, -90, 76, 28, 15);
+    const sign = tex(512, 96, (g, w, h) => {
+      g.fillStyle = "#0e1a2c"; g.fillRect(0, 0, w, h); g.fillStyle = "#7ad7ff"; g.font = "bold 58px Outfit, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SKYPORT", w / 2, h / 2 + 3);
+    });
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(26, 4.9), std({ map: sign, emissive: 0xffffff, emissiveMap: sign, emissiveIntensity: 0.55 }));
+    sg.position.set(480, 16.6, -77.2); scene.add(sg);
+
+    // Control tower
+    const shaft = std({ color: 0xd9dcdf, roughness: 0.6 });
+    box(5.2, 26, 5.2, shaft, 548, 0, -96);
+    box(11, 5, 11, std({ color: 0x78a6c0, roughness: 0.08, metalness: 0.5, transparent: true, opacity: 0.8 }), 548, 26, -96, false);
+    box(13, 0.7, 13, std({ color: 0x3d4452, roughness: 0.5 }), 548, 31, -96);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 7, 8), std({ color: 0x9aa0a8, metalness: 0.7, roughness: 0.4 })); mast.position.set(548, 35.2, -96); scene.add(mast);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3b3b })); beacon.position.set(548, 39, -96); scene.add(beacon);
+    solid(548, -96, 7, 7, 40);
+
+    // Arched hangar (door faces the apron) with a dark, lit interior
+    const R = 17, HZ0 = 78, HL = 40;
+    const rib = tex(256, 64, (g, w, h) => { noise(g, w, h, "#8c929a", 24, 1500); g.fillStyle = "rgba(0,0,0,0.22)"; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 2, h); }, 4, 5);
+    const arch = new THREE.Mesh(new THREE.CylinderGeometry(R, R, HL, 36, 1, true, Math.PI / 2, Math.PI), std({ map: rib, roughness: 0.45, metalness: 0.55, side: THREE.DoubleSide }));
+    arch.rotation.x = Math.PI / 2; arch.position.set(AP.hangar.x, 0.03, HZ0 + HL / 2); arch.castShadow = arch.receiveShadow = true; scene.add(arch);
+    const door = tex(256, 128, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#232a36"); gr.addColorStop(0.7, "#4b5564"); gr.addColorStop(1, "#7a8494"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.strokeStyle = "rgba(0,0,0,0.35)"; g.lineWidth = 2; for (let x = 8; x < w; x += 24) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } // back wall panels
+      g.fillStyle = "rgba(255,244,214,0.95)"; for (let i = 0; i < 5; i++) g.fillRect(34 + i * 44, 8, 30, 5);
+      g.fillStyle = "rgba(255,244,214,0.18)"; g.fillRect(0, h * 0.8, w, h * 0.2);
+      g.fillStyle = "#e3b23c"; g.fillRect(0, h - 5, w, 3);
+    });
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(R, 36, 0, Math.PI), new THREE.MeshBasicMaterial({ map: door })); cap.rotation.y = Math.PI; cap.position.set(AP.hangar.x, 0.03, HZ0 + 0.1); scene.add(cap);
+    const back = new THREE.Mesh(new THREE.CircleGeometry(R, 36, 0, Math.PI), std({ color: 0x777d86, roughness: 0.6 })); back.position.set(AP.hangar.x, 0.03, HZ0 + HL - 0.05); scene.add(back);
+    solid(AP.hangar.x, HZ0 + HL / 2, 2 * R, HL, R);
+
+    // Windsock
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 8, 8), std({ color: 0xdadde0 })); pole.position.set(600, 4, -60); scene.add(pole);
+    const sockTex = tex(64, 64, (g, w, h) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? "#ffffff" : "#ff7a1a"; g.fillRect(0, i * (h / 5), w, h / 5); } });
+    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.6, 3.6, 12, 1, true), std({ map: sockTex, roughness: 0.8, side: THREE.DoubleSide }));
+    sock.rotation.z = Math.PI / 2 + 0.12; sock.position.set(601.9, 7.6, -60); scene.add(sock);
+
+    // Floodlight masts around the apron
+    const mastMat = std({ color: 0x3b3f45, roughness: 0.5, metalness: 0.7 }), headMat = new THREE.MeshBasicMaterial({ color: 0xfff6dc });
+    [[ax0 + 6, az0 + 4], [ax1 - 6, az0 + 4], [ax1 - 6, az1 - 4], [ax0 + 6, 46]].forEach(([x, z]) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 16, 8), mastMat); p.position.set(x, 8, z); p.castShadow = true; scene.add(p);
+      const h = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.3, 1.0), headMat); h.position.set(x, 16.2, z); scene.add(h);
+      solids.push([x - 0.5, z - 0.5, x + 0.5, z + 0.5]);
+    });
+
+    // Gate gantry over the road at the city wall
+    const gSign = tex(512, 96, (g, w, h) => {
+      g.fillStyle = "#0b5a2f"; g.fillRect(0, 0, w, h); g.strokeStyle = "#fff"; g.lineWidth = 5; g.strokeRect(5, 5, w - 10, h - 10);
+      g.fillStyle = "#fff"; g.font = "bold 50px Outfit, Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SKYPORT AIRPORT \u2192", w / 2, h / 2 + 3);
+    });
+    const gs = new THREE.Mesh(new THREE.PlaneGeometry(20, 3.75), std({ map: gSign, roughness: 0.5 })); gs.rotation.y = -Math.PI / 2; gs.position.set(340 - 0.3, 8.2, 0); scene.add(gs);
+    box(0.6, 6.4, 0.6, mastMat, 340, 0, -10.5); box(0.6, 6.4, 0.6, mastMat, 340, 0, 10.5); box(0.7, 0.7, 22, mastMat, 340, 6.4, 0);
+    solids.push([339.4, -10.8, 340.6, -10.2], [339.4, 10.2, 340.6, 10.8]);
+
+    // Parked planes on the apron
+    const P = window.CareerPlanes, pc = window.CareerCars.PAINTS;
+    [[P.CATALOG[0], 428, -36, 1.2, 4], [P.CATALOG[1], 520, -44, -0.5, 8], [P.CATALOG[2], 520, 22, 2.4, 6], [P.CATALOG[0], 430, 30, -2.0, 11]].forEach(([def, x, z, r, c]) => {
+      const m = P.build(def, pc[c].c); m.root.position.set(x, 0.03, z); m.root.rotation.y = r; scene.add(m.root);
+      const rr = def.span * 0.5 + 1; solids.push([x - rr, z - rr, x + rr, z + rr]);
+    });
+  }
+
+  // Clouds in the sky and a big patchwork of fields so the view from the air looks like countryside
+  function buildSkyExtras(std) {
+    const puff = new THREE.IcosahedronGeometry(1, 2);
+    const count = 110 * 6;
+    const clouds = new THREE.InstancedMesh(puff, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x9fb2c8, emissiveIntensity: 0.35, transparent: true, opacity: 0.93 }), count);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+    let ci = 0;
+    for (let k = 0; k < 110; k++) {
+      const cx = rnd(-7000, 7000), cy = rnd(480, 950), cz = rnd(-7000, 7000), big = rnd(0.7, 1.5);
+      for (let j = 0; j < 6; j++) {
+        ps.set(cx + rnd(-130, 130) * big, cy + rnd(-20, 25), cz + rnd(-80, 80) * big);
+        sc.set(rnd(60, 120) * big, rnd(26, 48) * big, rnd(50, 95) * big);
+        m4.compose(ps, q, sc); clouds.setMatrixAt(ci++, m4);
+      }
+    }
+    clouds.count = ci; scene.add(clouds);
+
+    const fields = tex(512, 512, (g, w, h) => {
+      g.fillStyle = "#58773a"; g.fillRect(0, 0, w, h);
+      const cols = ["#6a8a3e", "#8aa044", "#a8a04a", "#5a7a38", "#7b6a3e", "#47683a", "#93a74e"];
+      for (let i = 0; i < 70; i++) { g.fillStyle = cols[(Math.random() * cols.length) | 0]; g.fillRect(Math.random() * w, Math.random() * h, 40 + Math.random() * 130, 30 + Math.random() * 110); }
+      g.strokeStyle = "rgba(30,50,25,0.5)"; g.lineWidth = 2; for (let i = 0; i < 24; i++) { g.beginPath(); g.moveTo(Math.random() * w, 0); g.lineTo(Math.random() * w, h); g.stroke(); }
+      for (let i = 0; i < 22000; i++) { g.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.06)"; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    }, 70, 70);
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), std({ map: fields, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }));
+    far.rotation.x = -Math.PI / 2; far.position.y = -1.4; far.receiveShadow = true; scene.add(far);
   }
 
   // ---------- Showroom (studio turntable) ----------
@@ -345,7 +525,7 @@
   let job = null, offers = [], hudT = 0, toastT = 0, hitCool = 0;
   function init() {
     if (inited) return true;
-    if (typeof THREE === "undefined" || !window.CareerCars) {
+    if (typeof THREE === "undefined" || !window.CareerCars || !window.CareerPlanes) {
       show("3D engine not loaded", "This game needs an internet connection to load Three.js. Check your connection and reload.", "OK");
       return false;
     }
@@ -376,6 +556,7 @@
     buildCity();
     buildShowroom();
     markers.dealer = makeMarker(0xffd37a); markers.dealer.position.set(DEALER.x, 0, DEALER.z);
+    markers.hangar = makeMarker(0x7ad7ff); markers.hangar.position.set(AP.hangar.x, 0, AP.hangar.z);
     markers.job = makeMarker(0x5ee7ff); markers.job.visible = false;
     arrow = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.3, 16), new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.85 }));
     arrow.geometry.rotateX(-Math.PI / 2); arrow.visible = false; scene.add(arrow);
@@ -495,7 +676,7 @@
     const m = window.CareerCars.build(def, window.CareerCars.PAINTS[(save.owned[def.id] || {}).paint || 0].c, false);
     m.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     scene.add(m.root);
-    player = { ...keep, vx: 0, vz: 0, def, m, steer: 0, yaw: 0, vf: 0, acc: 0, rpm: 900, gear: "N", slip: 0 };
+    player = { ...keep, vx: 0, vz: 0, def, m, steer: 0, yaw: 0, vf: 0, acc: 0, rpm: 900, gear: "N", slip: 0, zone: keep.x > EDGE + 1 ? 1 : 0 };
     camH = player.h;
     save.car = def.id; persist();
   }
@@ -526,6 +707,7 @@
     p.vx = fx * vf + rx * vs; p.vz = fz * vf + rz * vs;
     p.vf = vf; p.slip = Math.abs(vs); p.acc = dt > 0 ? (vf - before) / dt : 0;
     p.x += p.vx * dt; p.z += p.vz * dt;
+    if (Math.abs(p.z) < GAPH) p.zone = p.x > EDGE + 1 ? 1 : 0; // which side of the city wall we are on
     collide(p, fx, fz);
 
     // Visuals: wheels, steering, body roll/pitch, brake lights
@@ -568,11 +750,19 @@
           hit(opts[0][1], opts[0][2], opts[0][0] + r);
         }
       }
-      const lim = EDGE + 0.5 - r;
-      if (cx > lim) hit(-1, 0, cx - lim);
-      if (cx < -lim) hit(1, 0, -lim - cx);
-      if (cz > lim) hit(0, -1, cz - lim);
-      if (cz < -lim) hit(0, 1, -lim - cz);
+      const lim = EDGE + 0.5 - r, gapOK = Math.abs(cz) < GAPH - r;
+      if (p.zone === 1) { // airport side
+        const aw = EDGE + 2.6 + r;
+        if (cx < aw && !gapOK) hit(1, 0, aw - cx);
+        if (cx > AP.x1 - r) hit(-1, 0, cx - (AP.x1 - r));
+        if (cz > AP.zHalf - r) hit(0, -1, cz - (AP.zHalf - r));
+        if (cz < -AP.zHalf + r) hit(0, 1, -AP.zHalf + r - cz);
+      } else { // city side (the east wall has a gate)
+        if (cx > lim && !gapOK) hit(-1, 0, cx - lim);
+        if (cx < -lim) hit(1, 0, -lim - cx);
+        if (cz > lim) hit(0, -1, cz - lim);
+        if (cz < -lim) hit(0, 1, -lim - cz);
+      }
       for (const o of traffic) {
         const dx = cx - o.x, dz = cz - o.z, dist = Math.hypot(dx, dz), rr = r + 1.9;
         if (dist < rr && dist > 1e-4) { hit(dx / dist, dz / dist, rr - dist); o.v = 0; }
@@ -722,8 +912,15 @@
   }
   function engineUpdate() {
     if (!ac || !snd.g) return;
-    const on = state === "drive" && player, now = ac.currentTime, set = (p, v) => p.setTargetAtTime(v, now, 0.05);
+    const on = (state === "drive" && player) || (state === "fly" && plane), now = ac.currentTime, set = (p, v) => p.setTargetAtTime(v, now, 0.05);
     if (!on) { set(snd.g.gain, 0); set(snd.g3.gain, 0); set(snd.gn.gain, 0); return; }
+    if (state === "fly") {
+      const t = plane.thr, jet = plane.def.kind !== "prop" && plane.def.kind !== "twin";
+      set(snd.o1.frequency, (jet ? 55 : 42) + t * (jet ? 40 : 70) + plane.v * 0.04); set(snd.o2.frequency, (jet ? 28 : 21) + t * 30);
+      set(snd.filt.frequency, jet ? 500 + t * 900 : 320 + t * 700); set(snd.g.gain, jet ? 0.03 + t * 0.03 : 0.05 + t * 0.06); set(snd.g3.gain, 0);
+      set(snd.gn.gain, jet ? 0.03 + t * 0.14 : 0.01 + t * 0.03);
+      return;
+    }
     const p = player, thr = keys.KeyW || keys.ArrowUp ? 1 : 0;
     if (p.def.ev) {
       set(snd.g.gain, 0); set(snd.o3.frequency, 160 + p.rpm * 1100); set(snd.g3.gain, 0.015 + p.rpm * 0.035);
@@ -770,8 +967,18 @@
   }
   function toast(msg, sec) { toastEl.textContent = msg; toastEl.classList.add("on"); toastT = sec || 2.5; }
   const nearDealer = () => Math.hypot(player.x - DEALER.x, player.z - DEALER.z) < 8;
+  const nearHangar = () => Math.hypot(player.x - AP.hangar.x, player.z - AP.hangar.z) < 9;
   function hud() {
     moneyEl.textContent = money(save.money);
+    if (plane) {
+      kmhEl.textContent = Math.round(plane.v * 3.6);
+      gearEl.textContent = "ALT " + Math.round(plane.y) + " m";
+      const air = plane.y > 0.3;
+      jobEl.innerHTML = `\u2708 <b>${plane.def.name}</b> · throttle <strong>${Math.round(plane.thr * 100)}%</strong>`;
+      hintEl.textContent = !air && plane.v < 6 ? "Press E to park the plane" : !air && plane.v < plane.def.vr ? "Takeoff speed: " + Math.round(plane.def.vr * 3.6) + " km/h, then pull up (\u2193 arrow)" : "";
+      hintEl.classList.toggle("on", !!hintEl.textContent);
+      return;
+    }
     kmhEl.textContent = Math.round(Math.abs(player.vf) * 3.6);
     gearEl.textContent = player.gear;
     if (job) {
@@ -779,21 +986,25 @@
       const what = job.stage === "pickup" ? (job.type === "delivery" ? "Collect the parcel" : "Pick up") : job.stage === "drive" ? "Drop off" : job.stage === "start" ? "Go to the start" : `Checkpoint ${job.idx} / ${job.cps.length - 1}`;
       const timed = job.stage === "drive" || job.stage === "race";
       jobEl.innerHTML = `${job.J.icon} <b>${what}</b> · ${dist} m${timed ? ` · <strong>${Math.ceil(job.t)} s</strong>` : ""}${job.rating < 1 ? ` · pay ${Math.round(job.rating * 100)}%` : ""}`;
-    } else jobEl.innerHTML = "Press <b>J</b> for jobs · gold beam = Dream Motors";
-    const near = nearDealer() && Math.abs(player.vf) < 5;
-    hintEl.textContent = near ? "Press E to enter Dream Motors" : "";
-    hintEl.classList.toggle("on", near);
+    } else jobEl.innerHTML = "Press <b>J</b> for jobs · gold beam = Dream Motors · blue beam = Skyport hangar";
+    const slow = Math.abs(player.vf) < 5, nd = nearDealer() && slow, nh = nearHangar() && slow;
+    hintEl.textContent = nd ? "Press E to enter Dream Motors" : nh ? "Press E to enter the Skyport hangar" : "";
+    hintEl.classList.toggle("on", nd || nh);
   }
   function drawMap() {
-    const c = mapCtx, W = mapCanvas.width, S = 0.26, p = player;
+    const c = mapCtx, W = mapCanvas.width, p = plane || player, S = plane ? (plane.def.top > 800 ? 0.016 : 0.04) : 0.26;
     c.clearRect(0, 0, W, W);
     c.fillStyle = "rgba(10,12,24,0.85)"; c.fillRect(0, 0, W, W);
     c.save();
     c.translate(W / 2, W / 2); c.rotate(p.h); c.scale(S, S); c.translate(-p.x, -p.z);
-    c.strokeStyle = "#5d6472"; c.lineWidth = 14;
+    c.strokeStyle = "#5d6472"; c.lineWidth = Math.max(14, 1.6 / S);
     for (let r = -NR; r <= NR; r++) {
       c.beginPath(); c.moveTo(r * G, -EDGE); c.lineTo(r * G, EDGE); c.moveTo(-EDGE, r * G); c.lineTo(EDGE, r * G); c.stroke();
     }
+    c.beginPath(); c.moveTo(EDGE, 0); c.lineTo(AP.apron[0] + 30, 0); c.stroke();
+    c.fillStyle = "#4a5160"; c.fillRect(AP.apron[0], AP.apron[1], AP.apron[2] - AP.apron[0], AP.apron[3] - AP.apron[1]);
+    c.strokeStyle = "#7d8696"; c.lineWidth = Math.max(AP.run.w, 2.2 / S); // runway and taxiway
+    c.beginPath(); c.moveTo(AP.run.x, AP.run.z0); c.lineTo(AP.run.x, AP.run.z1); c.moveTo(AP.apron[2], 0); c.lineTo(AP.run.x, 0); c.stroke();
     c.restore();
     const toMap = (x, z) => {
       const dx = (x - p.x) * S, dz = (z - p.z) * S, ch = Math.cos(p.h), sh = Math.sin(p.h);
@@ -804,14 +1015,17 @@
     };
     const dot = (x, z, col, r) => { const [X, Y] = toMap(x, z); c.fillStyle = col; c.beginPath(); c.arc(X, Y, r, 0, 7); c.fill(); };
     dot(DEALER.x, DEALER.z, "#ffd37a", 5);
-    if (job) {
+    dot(AP.hangar.x, AP.hangar.z, "#7ad7ff", 5);
+    if (job && !plane) {
       if (job.cps) for (let i = job.idx + 1; i < job.cps.length; i++) dot(job.cps[i].x, job.cps[i].z, "rgba(255,255,255,0.35)", 3);
       const t = target(); dot(t.x, t.z, "#" + job.J.color.toString(16).padStart(6, "0"), 6);
     }
     c.fillStyle = "#fff"; c.beginPath(); c.moveTo(W / 2, W / 2 - 7); c.lineTo(W / 2 + 5, W / 2 + 6); c.lineTo(W / 2 - 5, W / 2 + 6); c.fill();
   }
   function resetCar() {
-    const p = player, nx = Math.round(p.x / G) * G, nz = Math.round(p.z / G) * G;
+    const p = player;
+    if (p.x > EDGE + 3) { p.x = 380; p.z = LANE; p.h = hOf(-1, 0); p.vx = p.vz = p.vf = 0; p.zone = 1; camH = p.h; return; }
+    const nx = Math.round(p.x / G) * G, nz = Math.round(p.z / G) * G;
     const onVert = Math.abs(p.x - nx) < Math.abs(p.z - nz);
     const fx = -Math.sin(p.h), fz = -Math.cos(p.h);
     const d = onVert ? [0, fz >= 0 ? 1 : -1] : [fx >= 0 ? 1 : -1, 0], [rx, rz] = right(d[0], d[1]);
@@ -819,53 +1033,65 @@
     p.h = hOf(d[0], d[1]); p.vx = p.vz = p.vf = 0; camH = p.h;
   }
 
-  // ---------- Showroom UI ----------
+  // ---------- Showroom UI (cars at Dream Motors, planes in the Skyport hangar) ----------
   const C = () => window.CareerCars.CATALOG, PAINTS = () => window.CareerCars.PAINTS;
-  let sIdx = 0, sPaint = 4;
+  let sIdx = 0, sPaint = 4, sMode = "car";
+  const LIST = () => (sMode === "plane" ? window.CareerPlanes.CATALOG : C());
+  const OWN = () => (sMode === "plane" ? save.planes : save.owned);
   function zeroTo100(car) {
     let v = 0, t = 0; const vmax = car.top / 3.6;
     while (v < 27.78 && t < 30) { v += car.acc * Math.max(0, 1 - (v / vmax) ** 2) * 0.01; t += 0.01; }
     return t.toFixed(1);
   }
-  function openShowroom() {
+  const planeTo100 = (d) => { const vmax = d.top / 3.6; return Math.max(0.1, (-vmax / d.acc) * Math.log(Math.max(0.01, 1 - 27.78 / vmax))).toFixed(1); };
+  function openShowroom(mode) {
     if (!init()) return;
+    if (plane) endFlight();
+    sMode = mode === "plane" ? "plane" : "car";
     state = "show"; engineUpdate();
     overlay.hidden = jobsEl.hidden = speedo.hidden = true; hintEl.classList.remove("on");
-    sIdx = Math.max(0, C().findIndex((c) => c.id === save.car));
+    sIdx = Math.max(0, LIST().findIndex((c) => c.id === (sMode === "plane" ? save.plane : save.car)));
     turntable.rotation.y = 2.4; // start on a front three-quarter view
     renderShow(); showEl.hidden = false;
     clock.getDelta(); loopStart();
   }
   function renderShow() {
-    const car = C()[sIdx], own = save.owned[car.id], pi = own ? own.paint : sPaint, current = save.car === car.id;
+    const isP = sMode === "plane", item = LIST()[sIdx], own = OWN()[item.id], pi = own ? own.paint : sPaint, current = (isP ? save.plane : save.car) === item.id;
     if (showCar) turntable.remove(showCar.root);
-    showCar = window.CareerCars.build(car, PAINTS()[pi].c, false);
+    showCar = isP ? window.CareerPlanes.build(item, PAINTS()[pi].c) : window.CareerCars.build(item, PAINTS()[pi].c, false);
     showCar.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    if (isP) showCar.root.scale.setScalar(6.6 / Math.max(item.span, item.len));
     showCar.root.position.y = 0.12; turntable.add(showCar.root);
     const bar = (label, v, max, txt) => `<div class="cr-stat">${label}<i style="--v:${Math.min(100, (v / max) * 100)}%"></i><span>${txt}</span></div>`;
-    const short = Math.max(0, car.price - save.money);
+    const short = Math.max(0, item.price - save.money);
+    const stats = isP
+      ? bar("Top speed", item.top, 2300, item.top.toLocaleString("en-US") + " km/h") + bar("0-100", 14 - planeTo100(item), 12, planeTo100(item) + " s") +
+        bar("Agility", item.turn, 1.2, item.turn.toFixed(2)) + bar("Takeoff", item.vr, 90, Math.round(item.vr * 3.6) + " km/h")
+      : bar("Top speed", item.top, 420, item.top + " km/h") + bar("0-100", 13 - zeroTo100(item), 11, zeroTo100(item) + " s") +
+        bar("Handling", item.grip, 14, (item.grip / 9.81).toFixed(2) + " g") + bar("Braking", item.brake, 14, item.ev ? "EV" : item.gears + "-spd");
     showEl.innerHTML =
-      `<div class="cr-show-top"><div><span class="cls">${car.cls.toUpperCase()} · ${sIdx + 1} / ${C().length}</span><h3>${car.name}</h3><p>${car.desc}</p>` +
-      `<p class="bank">Bank ${money(save.money)}</p></div><div class="cr-stats">` +
-      bar("Top speed", car.top, 420, car.top + " km/h") + bar("0-100", 13 - zeroTo100(car), 11, zeroTo100(car) + " s") +
-      bar("Handling", car.grip, 14, (car.grip / 9.81).toFixed(2) + " g") + bar("Braking", car.brake, 14, car.ev ? "EV" : car.gears + "-spd") + `</div></div>` +
+      `<div class="cr-show-top"><div><span class="cls">${isP ? "\u2708 " : ""}${item.cls.toUpperCase()} · ${sIdx + 1} / ${LIST().length}</span><h3>${item.name}</h3><p>${item.desc}</p>` +
+      `<p class="bank">Bank ${money(save.money)}</p></div><div class="cr-stats">${stats}</div></div>` +
       `<div class="cr-show-bot"><button class="btn btn-ghost" data-s="prev" type="button">&larr;</button>` +
       `<div class="cr-paints">${PAINTS().map((p, i) => `<button type="button" data-paint="${i}" title="${p.name}" class="${i === pi ? "on" : ""}" style="--c:#${p.c.toString(16).padStart(6, "0")}"></button>`).join("")}</div>` +
-      `<span class="cr-price">${own ? "Owned" : car.price ? money(car.price) : "Free"}</span>` +
-      (own ? `<button class="btn btn-primary" data-s="drive" type="button" ${current ? "disabled" : ""}>${current ? "Driving now" : "Drive this car"}</button>`
+      `<span class="cr-price">${own ? "Owned" : item.price ? money(item.price) : "Free"}</span>` +
+      (own ? (isP ? `<button class="btn btn-primary" data-s="fly" type="button">Fly this plane</button>`
+          : `<button class="btn btn-primary" data-s="drive" type="button" ${current ? "disabled" : ""}>${current ? "Driving now" : "Drive this car"}</button>`)
         : `<button class="btn btn-primary" data-s="buy" type="button" ${short ? "disabled" : ""}>${short ? `Need ${money(short)} more` : "Buy"}</button>`) +
-      `<button class="btn btn-ghost" data-s="next" type="button">&rarr;</button><button class="btn btn-ghost" data-s="back" type="button">Back to the city</button></div>`;
+      `<button class="btn btn-ghost" data-s="next" type="button">&rarr;</button><button class="btn btn-ghost" data-s="back" type="button">${isP ? "Back to the airport" : "Back to the city"}</button></div>`;
     showEl.querySelectorAll("[data-paint]").forEach((b) => b.addEventListener("click", () => {
       const i = +b.dataset.paint;
-      if (own) { own.paint = i; persist(); if (current && player) setCar(car.id); } else sPaint = i;
+      if (own) { own.paint = i; persist(); if (!isP && current && player) setCar(item.id); } else sPaint = i;
       renderShow();
     }));
     showEl.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => {
       const a = b.dataset.s;
-      if (a === "prev" || a === "next") { sIdx = (sIdx + (a === "next" ? 1 : C().length - 1)) % C().length; renderShow(); }
-      else if (a === "buy" && save.money >= car.price) {
-        save.money -= car.price; save.owned[car.id] = { paint: pi }; persist(); cash(); useCar(car.id);
-      } else if (a === "drive") useCar(car.id);
+      if (a === "prev" || a === "next") { sIdx = (sIdx + (a === "next" ? 1 : LIST().length - 1)) % LIST().length; renderShow(); }
+      else if (a === "buy" && save.money >= item.price) {
+        save.money -= item.price; OWN()[item.id] = { paint: pi }; persist(); cash();
+        if (isP) { save.plane = item.id; persist(); renderShow(); } else useCar(item.id);
+      } else if (a === "drive") useCar(item.id);
+      else if (a === "fly") flyFromShowroom(item.id);
       else if (a === "back") leaveShowroom();
     }));
   }
@@ -874,19 +1100,148 @@
     if (job && carIdx() < job.J.req) { job = null; makeOffers(); }
     renderShow();
   }
+  function flyFromShowroom(id) {
+    showEl.hidden = true;
+    if (!started) { started = true; setCar(save.car); makeOffers(); }
+    audioInit(); speedo.hidden = false;
+    for (const k in keys) keys[k] = false;
+    startFlight(id);
+    clock.getDelta(); loopStart();
+  }
   function leaveShowroom() {
     showEl.hidden = true;
     if (started) { speedo.hidden = false; state = "drive"; toast(`Enjoy your ${player.def.name}!`, 2.5); clock.getDelta(); loopStart(); }
     else intro();
   }
 
+  // ---------- Flying ----------
+  const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  let plane = null, pitchSm = 0;
+  function setFlightView(on) {
+    scene.fog.density = on ? 0.0005 : 0.0011;
+    camera.near = on ? 1 : 0.2; camera.far = on ? 16000 : 3200; camera.updateProjectionMatrix();
+    sky.scale.setScalar(on ? 7 : 1); sky.material.uniforms.flying.value = on ? 1 : 0;
+  }
+  function placeOnRunway() {
+    const p = plane;
+    p.x = AP.spawn.x; p.z = AP.spawn.z; p.y = 0; p.h = 0; p.pitch = p.roll = 0; p.v = 0; p.thr = 0; camH = 0; pitchSm = 0;
+  }
+  function startFlight(id) {
+    const def = window.CareerPlanes.CATALOG.find((d) => d.id === id) || window.CareerPlanes.CATALOG[0], own = save.planes[def.id];
+    if (!own) return;
+    if (plane) scene.remove(plane.m.root);
+    const m = window.CareerPlanes.build(def, PAINTS()[own.paint || 0].c);
+    m.root.rotation.order = "YXZ"; scene.add(m.root);
+    plane = { def, m, x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, v: 0, thr: 0 };
+    placeOnRunway(); updatePlaneModel(0);
+    save.plane = def.id; persist();
+    markers.job.visible = arrow.visible = false;
+    setFlightView(true);
+    showEl.hidden = jobsEl.hidden = true; overlay.hidden = true; speedo.hidden = false;
+    state = "fly"; camH = 0;
+    toast(`${def.name} on the runway. Hold W for throttle, then pull up (\u2193 arrow) at ${Math.round(def.vr * 3.6)} km/h`, 6);
+  }
+  function endFlight() {
+    if (!plane) return;
+    scene.remove(plane.m.root); plane = null;
+    setFlightView(false);
+    if (player.zone !== 1) { // bring the car to the airport so you can drive home
+      Object.assign(player, { x: AP.hangar.x + 14, z: AP.hangar.z - 12, h: hOf(-1, 0), vx: 0, vz: 0, vf: 0, zone: 1 });
+    }
+    camH = player.h;
+  }
+  function parkPlane() {
+    if (!plane) return;
+    if (plane.y > 0.3 || plane.v > 6) { toast("Land and come to a stop first", 2); return; }
+    const name = plane.def.name;
+    endFlight();
+    state = "drive"; clock.getDelta();
+    toast(`${name} parked in the hangar. Back in your car!`, 3.5);
+  }
+  function crashPlane(msg) {
+    toast(msg, 3.5); crashSound(14);
+    placeOnRunway();
+  }
+  function updatePlaneModel(dt) {
+    const p = plane;
+    p.m.root.position.set(p.x, p.y + 0.03, p.z);
+    p.m.root.rotation.set(p.pitch, p.h, p.roll);
+    p.m.update(p.thr, dt, p.y > 4);
+  }
+  function flight(dt) {
+    const p = plane, d = p.def, vmax = d.top / 3.6;
+    const gas = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+    const turn = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    const pit = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+    p.thr = clampN(p.thr + gas * 0.7 * dt, 0, 1);
+    const air = p.y > 0.05;
+    const tgt = air ? Math.max(p.thr * vmax, d.vr * 0.8) : p.thr * vmax;
+    p.v += (d.acc * (tgt - p.v) / vmax) * dt;
+    if (!air) p.v -= (keys.Space ? 16 : 1.2) * dt; else if (keys.Space) p.v -= 6 * dt;
+    p.v -= Math.sin(p.pitch) * 9 * dt; // climbing costs speed, diving gains it
+    p.v = clampN(p.v, 0, vmax * 1.12);
+
+    const stall = air && p.v < d.vr * 0.7;
+    if (pit) p.pitch += pit * 0.75 * dt; else if (air) p.pitch -= p.pitch * Math.min(1, 1.2 * dt);
+    if (stall) p.pitch -= 0.9 * dt;
+    p.pitch = clampN(p.pitch, -0.7, 0.7);
+    if (!air) p.pitch = p.v >= d.vr * 0.9 ? Math.max(0, p.pitch) : 0;
+    let vy = Math.sin(p.pitch) * p.v;
+    if (stall) vy -= (d.vr * 0.7 - p.v) * 0.8;
+    if (p.y > 1800 && vy > 0) vy = 0;
+    p.y += vy * dt;
+    if (p.y <= 0) {
+      if (air && vy < -16) return crashPlane("Crash landing! A new plane is waiting on the runway.");
+      if (air && vy < -7) toast("Hard landing!", 1.5);
+      p.y = 0; if (p.pitch < 0) p.pitch = 0;
+    }
+
+    const ctl = clampN(p.v / (air ? d.vr : 12), 0, 1);
+    const rate = turn * d.turn * (air ? 0.6 / (1 + p.v * 0.0012) : 0.8) * ctl;
+    p.h += rate * dt;
+    p.roll += ((air ? turn * 0.8 * ctl : 0) - p.roll) * Math.min(1, 4 * dt);
+    const hv = Math.cos(p.pitch) * p.v;
+    p.x += -Math.sin(p.h) * hv * dt; p.z += -Math.cos(p.h) * hv * dt;
+
+    // keep inside the flight zone
+    const cx = AP.run.x - p.x, cz = -p.z, far = Math.hypot(cx, cz);
+    if (far > AP.fly && air) {
+      p.h += clampN(wrapA(hOf(cx, cz) - p.h), -1.0 * dt, 1.0 * dt);
+      if (hitCool <= 0) { hitCool = 3; toast("Leaving the flight zone \u2014 turning back", 2); }
+    }
+    // buildings, hangar and tower
+    const reach = d.span * 0.3 + 2;
+    for (const t of towers) {
+      if (Math.abs(p.x - t[0]) < t[2] / 2 + reach && Math.abs(p.z - t[1]) < t[3] / 2 + reach && p.y < t[4] + 1.5) return crashPlane("You hit a building! A new plane is waiting on the runway.");
+    }
+    updatePlaneModel(dt);
+  }
+  function flightCamera(dt) {
+    const p = plane, d = p.def;
+    camH += wrapA(p.h - camH) * Math.min(1, 2.8 * dt);
+    pitchSm += (p.pitch - pitchSm) * Math.min(1, 3 * dt);
+    const cx = -Math.sin(camH), cz = -Math.cos(camH), dist = d.len * 1.1 + 9, up = d.span * 0.15 + 3;
+    camera.position.set(p.x - cx * dist, Math.max(2, p.y + up - Math.sin(pitchSm) * dist * 0.55), p.z - cz * dist);
+    camera.lookAt(p.x + cx * 14, p.y + 1.5 + Math.sin(pitchSm) * 10, p.z + cz * 14);
+    camera.fov = 62 + Math.min(22, p.v * 0.045);
+    camera.updateProjectionMatrix();
+  }
+
   // ---------- Input, loop, menu API ----------
   function onKey(e) {
-    if (state === "drive") {
+    if (state === "fly") {
       keys[e.code] = true;
       if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
       if (e.repeat) return;
-      if (e.code === "KeyE" && nearDealer()) openShowroom();
+      if (e.code === "KeyE") parkPlane();
+      else if (e.code === "KeyR") crashPlane("Plane reset to the runway");
+      else if (e.code === "Escape") pause();
+    } else if (state === "drive") {
+      keys[e.code] = true;
+      if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === "KeyE" && nearDealer()) openShowroom("car");
+      else if (e.code === "KeyE" && nearHangar()) openShowroom("plane");
       else if (e.code === "KeyJ") openBoard();
       else if (e.code === "KeyC") camMode = camMode === "chase" ? "hood" : "chase";
       else if (e.code === "KeyR") resetCar();
@@ -895,36 +1250,38 @@
     } else if (state === "board" && (e.code === "KeyJ" || e.code === "Escape")) closeBoard();
     else if (state === "show" && e.code === "Escape") leaveShowroom();
   }
-  const HELP = "<b>W / S</b> gas &amp; brake · <b>A / D</b> steer · <b>Space</b> handbrake · <b>J</b> job board · <b>E</b> enter Dream Motors (gold beam) · <b>C</b> camera · <b>R</b> reset car · <b>H</b> horn · <b>Esc</b> pause";
+  const HELP = "<b>W / S</b> gas &amp; brake · <b>A / D</b> steer · <b>Space</b> handbrake · <b>J</b> job board · <b>E</b> enter Dream Motors (gold beam) or the Skyport hangar (blue beam, through the east gate) · <b>C</b> camera · <b>R</b> reset car · <b>H</b> horn · <b>Esc</b> pause";
   function intro() {
     state = "idle"; engineUpdate();
     showEl.hidden = jobsEl.hidden = true; speedo.hidden = true; hintEl.classList.remove("on");
     show(started ? "Paused" : "Car Career",
-      `Start in a little hatchback with ${money(save.money)} in the bank. Take taxi fares, parcel deliveries, street races and VIP jobs to earn cash, then buy any of 8 cars at Dream Motors, from a family sedan to a 410 km/h hypercar.<br><br>${HELP}<br><small>Progress saves to your account in this browser. Desktop keyboard needed.</small>`,
+      `Start in a little hatchback with ${money(save.money)} in the bank. Take taxi fares, parcel deliveries, street races and VIP jobs to earn cash, then buy any of 8 cars at Dream Motors, from a family sedan to a 410 km/h hypercar. Drive out of the east gate to Skyport airport and buy one of 5 planes, from a 230 km/h trainer to a 2,200 km/h rocket-plane.<br><br>${HELP}<br><b>Flying:</b> <b>W / S</b> throttle · <b>A / D</b> turn · <b>&uarr; / &darr;</b> nose down / up · <b>Space</b> brake · <b>E</b> park after landing · <b>R</b> back to the runway<br><small>Progress saves to your account in this browser. Desktop keyboard needed.</small>`,
       started ? "Resume" : "Start driving");
   }
   function pause() { intro(); }
   function loopStart() { if (!raf) raf = requestAnimationFrame(loop); }
   function loop() {
     raf = 0;
-    if (state !== "drive" && state !== "show") return;
+    if (state !== "drive" && state !== "show" && state !== "fly") return;
     raf = requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
     if (!(dt > 0)) return; // no time passed (or a bad clock value): skip this frame
     if (state === "show") {
       turntable.rotation.y += dt * 0.25;
-      const car = C()[sIdx], dist = 4.4 + car.d.L * 0.5;
-      showCam.position.set(dist * 0.78, 1.7, dist * 0.78); showCam.lookAt(0, 0.45, 0);
+      if (showCar.update) showCar.update(0.25, dt, false);
+      const item = LIST()[sIdx], dist = sMode === "plane" ? 11.5 : 4.4 + item.d.L * 0.5;
+      showCam.position.set(dist * 0.78, sMode === "plane" ? 3.2 : 1.7, dist * 0.78); showCam.lookAt(0, sMode === "plane" ? 1.1 : 0.45, 0);
       renderer.render(showScene, showCam);
       return;
     }
     hitCool -= dt;
-    physics(dt); updateTraffic(dt); updateJob(dt); updateCamera(dt);
-    sun.position.set(player.x + SUN_DIR.x * 200, SUN_DIR.y * 200, player.z + SUN_DIR.z * 200);
-    sun.target.position.set(player.x, 0, player.z);
+    if (plane) { flight(dt); if (plane) flightCamera(dt); updateTraffic(dt); } else { physics(dt); updateTraffic(dt); updateJob(dt); updateCamera(dt); }
+    const f = plane || player;
+    sun.position.set(f.x + SUN_DIR.x * 200, SUN_DIR.y * 200, f.z + SUN_DIR.z * 200);
+    sun.target.position.set(f.x, 0, f.z);
     sky.position.copy(camera.position);
     const el = clock.elapsedTime;
-    [markers.dealer, markers.job].forEach((m) => { const g = m.userData.gem; g.rotation.y += dt * 1.5; g.position.y = 4 + Math.sin(el * 2) * 0.4; });
+    [markers.dealer, markers.hangar, markers.job].forEach((m) => { const g = m.userData.gem; g.rotation.y += dt * 1.5; g.position.y = 4 + Math.sin(el * 2) * 0.4; });
     hudT -= dt; if (hudT <= 0) { hudT = 0.1; hud(); drawMap(); }
     toastT -= dt; if (toastT <= 0) toastEl.classList.remove("on");
     engineUpdate();
@@ -937,9 +1294,10 @@
     if (!started) { started = true; setCar(save.car); makeOffers(); toast("Press J to open the job board", 4); }
     overlay.hidden = true; speedo.hidden = false;
     for (const k in keys) keys[k] = false;
-    state = "drive"; clock.getDelta(); loopStart();
+    state = plane ? "fly" : "drive"; clock.getDelta(); loopStart();
   });
-  showBtn.addEventListener("click", () => { if (init()) { audioInit(); openShowroom(); } });
+  showBtn.addEventListener("click", () => { if (init()) { audioInit(); openShowroom("car"); } });
+  $("cr-hangar-btn").addEventListener("click", () => { if (init()) { audioInit(); openShowroom("plane"); } });
   backBtn.addEventListener("click", () => { if (window.GameMenu) window.GameMenu.show(); });
 
   // ---------- Codes ----------
